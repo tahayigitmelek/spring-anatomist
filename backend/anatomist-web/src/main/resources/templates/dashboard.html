@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Spring Anatomist</title>
+    <link rel="stylesheet" href="../static/styles.css" th:href="@{/styles.css}">
+    <script defer src="../static/dashboard.js" th:src="@{/dashboard.js}"></script>
+</head>
+<body>
+<main class="shell">
+    <section class="welcome-screen" th:if="${stored == null}">
+        <div class="welcome-panel">
+            <div class="eyebrow">Local Spring cartography</div>
+            <h1>Spring Anatomist</h1>
+            <p class="hero-text">Scans Spring Boot projects locally and presents bean structure, endpoint surface, and architectural risks in a clean dashboard.</p>
+
+            <form class="analyze-form welcome-form" method="post" th:action="@{/analyze}">
+                <label class="field-label" for="project-path">Project path</label>
+                <div class="input-row">
+                    <input id="project-path" name="path" type="text" placeholder="/Users/tahayigitmelek/Documents/my-spring-app" required>
+                    <button type="submit">Analyze Project</button>
+                </div>
+            </form>
+
+            <div class="welcome-points">
+                <div class="welcome-point">
+                    <span class="mini-badge">Bean Graph</span>
+                    <p>Maps the distribution of controllers, services, repositories, and components.</p>
+                </div>
+                <div class="welcome-point">
+                    <span class="mini-badge">HTTP Surface</span>
+                    <p>Brings endpoints and async flows together on a single screen.</p>
+                </div>
+                <div class="welcome-point">
+                    <span class="mini-badge">Risk Signals</span>
+                    <p>Highlights cycles, unused beans, and missing property references.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div th:if="${stored != null}">
+        <section class="hero">
+            <div class="hero-copy">
+                <div class="eyebrow">Local Spring cartography</div>
+                <h1>Spring Anatomist</h1>
+                <p class="hero-text">A focused workspace for understanding Spring Boot structure, service boundaries, and integration flow.</p>
+                <div class="hero-tags">
+                    <span class="tag" th:text="${summary.projectName}">Project</span>
+                    <span class="tag" th:text="${summary.buildTool}">build</span>
+                    <span class="tag" th:text="${'Java ' + summary.javaVersion}">Java</span>
+                    <span class="tag" th:text="${'Spring Boot ' + summary.springBootVersion}">Spring Boot</span>
+                </div>
+                <div class="hero-inline-stats">
+                    <div class="hero-stat">
+                        <span class="hero-stat-label">Modules</span>
+                        <strong th:text="${summary.moduleCount}">0</strong>
+                    </div>
+                    <div class="hero-stat">
+                        <span class="hero-stat-label">Files</span>
+                        <strong th:text="${summary.javaFileCount}">0</strong>
+                    </div>
+                    <div class="hero-stat">
+                        <span class="hero-stat-label">Warnings</span>
+                        <strong th:text="${overviewWarningCount}">0</strong>
+                    </div>
+                </div>
+            </div>
+            <div class="hero-actions">
+                <form class="analyze-form" method="post" th:action="@{/analyze}">
+                    <label class="field-label" for="dashboard-project-path">Project path</label>
+                    <div class="input-row">
+                        <input id="dashboard-project-path" name="path" type="text" placeholder="/path/to/spring-project" required>
+                        <button type="submit">Analyze</button>
+                    </div>
+                </form>
+                <div class="hero-side-note">
+                    <span class="field-label">Current scope</span>
+                    <p>Analyze a project root once, then switch between microservices, endpoints, DTOs, entities, and configuration from one place.</p>
+                </div>
+            </div>
+        </section>
+
+        <div class="notice-stack">
+            <p class="notice" th:if="${message}" th:text="${message}"></p>
+            <p class="notice error" th:if="${error}" th:text="${error}"></p>
+            <p class="notice warning" th:if="${not #lists.isEmpty(circularDependencies)}"
+               th:text="${#lists.size(circularDependencies) + ' circular dependency chain(s) detected.'}"></p>
+            <p class="notice warning" th:if="${not #lists.isEmpty(unusedBeans)}"
+               th:text="${#lists.size(unusedBeans) + ' bean(s) look unused based on static references.'}"></p>
+        </div>
+
+        <section class="panel compact-panel workspace-controls">
+            <div class="control-grid">
+                <label class="control-field" for="workspace-view-select">
+                    <span class="field-label">View</span>
+                    <select class="filter-select" id="workspace-view-select">
+                        <optgroup label="Overview">
+                            <option value="summary">Summary</option>
+                            <option value="layers">Layers</option>
+                            <option value="signals">Signals</option>
+                            <option value="microservices">Microservices</option>
+                        </optgroup>
+                        <optgroup label="Dependencies">
+                            <option value="service-dependencies">Service Dependencies</option>
+                            <option value="outbound-map">Outbound Map</option>
+                            <option value="beans">Beans</option>
+                            <option value="circular-dependencies">Circular Dependencies</option>
+                            <option value="unused-beans">Unused Beans</option>
+                        </optgroup>
+                        <optgroup label="API and Data">
+                            <option value="endpoints">Endpoints</option>
+                            <option value="async-surface">Async Surface</option>
+                            <option value="dto-mapping">DTO Mapping</option>
+                            <option value="dto-explorer">DTO Explorer</option>
+                            <option value="dto-usage">DTO Usage</option>
+                            <option value="entity-explorer">Entity Explorer</option>
+                            <option value="entity-relations">Entity Relations</option>
+                        </optgroup>
+                        <optgroup label="Config">
+                            <option value="config-signals">Configuration</option>
+                            <option value="missing-properties">Missing Properties</option>
+                        </optgroup>
+                    </select>
+                </label>
+                <label class="control-field" for="microservice-filter">
+                    <span class="field-label">Microservice</span>
+                    <select class="filter-select" id="microservice-filter">
+                        <option value="">All microservices</option>
+                        <option th:each="slice : ${microserviceSlices}" th:value="${slice.name}" th:text="${slice.name}">service-a</option>
+                    </select>
+                </label>
+            </div>
+        </section>
+
+        <section class="workspace-shell">
+            <div class="workspace-content">
+        <section class="workspace-panel is-active" data-workspace-panel="summary">
+        <section class="summary-grid summary-grid-lean">
+            <article class="metric-card"><span>Beans</span><strong id="metric-beans" th:text="${summary.beanCount}" th:attr="data-total=${summary.beanCount}">0</strong><small>Spring components in scope</small></article>
+            <article class="metric-card"><span>Endpoints</span><strong id="metric-endpoints" th:text="${summary.endpointCount}" th:attr="data-total=${summary.endpointCount}">0</strong><small>HTTP entry points</small></article>
+            <article class="metric-card"><span>DTOs</span><strong id="metric-dtos" th:text="${dtoCount}" th:attr="data-total=${dtoCount}">0</strong><small>Contracts and payloads</small></article>
+            <article class="metric-card"><span>Entities</span><strong id="metric-entities" th:text="${entityCount}" th:attr="data-total=${entityCount}">0</strong><small>Persistence models</small></article>
+            <article class="metric-card"><span>Outbound Calls</span><strong id="metric-outbound-calls" th:text="${externalServiceCallCount}" th:attr="data-total=${externalServiceCallCount}">0</strong><small>Client calls to other services</small></article>
+            <article class="metric-card"><span>Async + Config</span><strong id="metric-combined-ops"
+                                                                                 th:text="${summary.scheduledJobCount + summary.kafkaListenerCount + summary.propertyCount}"
+                                                                                 th:attr="data-total-async=${summary.scheduledJobCount + summary.kafkaListenerCount},data-total-properties=${summary.propertyCount}">0</strong><small>Jobs, listeners, and property keys</small></article>
+        </section>
+        </section>
+
+        <section class="workspace-panel" data-workspace-panel="layers" hidden>
+            <article class="panel compact-panel workspace-detail-panel">
+                <div class="panel-header">
+                    <h2>Layers</h2>
+                    <span class="panel-kicker">Bean distribution</span>
+                </div>
+                <div class="lanes lanes-compact">
+                    <div class="lane lane-controller"><span>Controllers</span><strong id="lane-controllers" th:text="${controllerCount}" th:attr="data-total=${controllerCount}">0</strong></div>
+                    <div class="lane lane-service"><span>Services</span><strong id="lane-services" th:text="${serviceCount}" th:attr="data-total=${serviceCount}">0</strong></div>
+                    <div class="lane lane-repository"><span>Repositories</span><strong id="lane-repositories" th:text="${repositoryCount}" th:attr="data-total=${repositoryCount}">0</strong></div>
+                    <div class="lane lane-component"><span>Components</span><strong id="lane-components" th:text="${componentCount}" th:attr="data-total=${componentCount}">0</strong></div>
+                    <div class="lane lane-config"><span>Config</span><strong id="lane-config" th:text="${configurationCount}" th:attr="data-total=${configurationCount}">0</strong></div>
+                </div>
+            </article>
+        </section>
+
+        <section class="workspace-panel" data-workspace-panel="signals" hidden>
+            <article class="panel compact-panel workspace-detail-panel">
+                <div class="panel-header">
+                    <h2>Signals</h2>
+                    <span class="panel-kicker">Things worth checking</span>
+                </div>
+                <div class="risk-grid">
+                    <div class="risk-card">
+                        <span>Cycles</span>
+                        <strong th:text="${#lists.size(circularDependencies)}">0</strong>
+                    </div>
+                    <div class="risk-card">
+                        <span>Unused Beans</span>
+                        <strong th:text="${#lists.size(unusedBeans)}">0</strong>
+                    </div>
+                    <div class="risk-card">
+                        <span>Missing Props</span>
+                        <strong th:text="${#lists.size(missingPropertyReferences)}">0</strong>
+                    </div>
+                </div>
+            </article>
+        </section>
+
+        <section class="workspace-panel" data-workspace-panel="microservices" hidden>
+        <section class="panel compact-panel workspace-detail-panel">
+            <div class="panel-header">
+                <h2>Microservice Explorer</h2>
+                <span class="panel-kicker">Compact scope view</span>
+            </div>
+            <div class="microservice-list" th:if="${not #lists.isEmpty(microserviceSlices)}">
+                <article class="microservice-card microservice-row"
+                         th:each="slice : ${microserviceSlices}"
+                         data-service-card
+                         th:attr="data-service=${#strings.toLowerCase(slice.name)},
+                                  data-beans=${slice.beanCount},
+                                  data-controllers=${slice.controllerCount},
+                                  data-services=${slice.serviceCount},
+                                  data-repositories=${slice.repositoryCount},
+                                  data-components=${slice.componentCount},
+                                  data-config=${slice.configurationCount},
+                                  data-endpoints=${slice.endpointCount},
+                                  data-dtos=${slice.dtoCount},
+                                  data-entities=${slice.entityCount},
+                                  data-properties=${slice.propertyCount},
+                                  data-async=${slice.scheduledJobCount + slice.kafkaListenerCount},
+                                  data-external-calls=${slice.externalCallCount},
+                                  data-external-targets=${slice.externalTargetCount}">
+                    <div class="microservice-main">
+                        <strong th:text="${slice.name}">orders-service</strong>
+                        <span th:text="${slice.warningCount > 0 ? 'Needs attention' : 'Stable'}">Stable</span>
+                    </div>
+                    <div class="microservice-mini-stats">
+                        <span th:text="${slice.beanCount + ' beans'}">0 beans</span>
+                        <span th:text="${slice.endpointCount + ' endpoints'}">0 endpoints</span>
+                        <span th:text="${slice.dtoCount + ' DTOs'}">0 DTOs</span>
+                        <span th:text="${slice.externalCallCount + ' outbound'}">0 outbound</span>
+                    </div>
+                </article>
+            </div>
+            <div class="empty-visual" th:if="${#lists.isEmpty(microserviceSlices)}">
+                <div class="empty-line"></div>
+                <p>No distinct microservice/module slices detected.</p>
+            </div>
+        </section>
+        </section>
+
+        <section class="workspace-panel" data-workspace-panel="service-dependencies" hidden>
+        <section class="panel workspace-detail-panel">
+        <div class="panel-header">
+            <div>
+                <h2>Service Dependency Graph</h2>
+                <span class="panel-kicker">Bean-to-bean service references</span>
+            </div>
+            <div class="export-links" th:if="${stored}">
+                <a th:href="@{'/api/projects/' + ${stored.projectId} + '/export/json'}">JSON</a>
+                <a th:href="@{'/api/projects/' + ${stored.projectId} + '/export/openapi.json'}">OpenAPI JSON</a>
+                <a th:href="@{'/api/projects/' + ${stored.projectId} + '/export/openapi.yaml'}">OpenAPI YAML</a>
+            </div>
+        </div>
+        <div class="panel-scroll panel-scroll-medium" th:if="${not #lists.isEmpty(result.serviceDependencies)}">
+            <div class="flow-list">
+                <article class="flow-edge" th:each="edge : ${result.serviceDependencies}">
+                    <span class="flow-node from" th:text="${edge.fromService}"></span>
+                    <span class="flow-arrow">→</span>
+                    <span class="flow-node to" th:text="${edge.toService}"></span>
+                    <span class="mini-badge" th:text="${edge.injectionType}"></span>
+                </article>
+            </div>
+        </div>
+        <div class="empty-visual" th:if="${#lists.isEmpty(result.serviceDependencies)}">
+            <div class="empty-line"></div>
+            <p>No service-to-service dependencies detected.</p>
+        </div>
+        </section>
+        </section>
+
+        <section class="workspace-panel" data-workspace-panel="outbound-map" hidden>
+        <section class="panel workspace-detail-panel" id="microservice-dependency-panel">
+        <div class="panel-header">
+            <div>
+                <h2>Microservice Dependency Map</h2>
+                <span class="panel-kicker">Feign, RestTemplate, WebClient</span>
+            </div>
+        </div>
+        <div class="panel-scroll panel-scroll-medium" th:if="${not #lists.isEmpty(result.externalServiceCalls)}">
+            <div class="flow-list">
+                <article class="flow-edge flow-edge-rich" th:each="call : ${result.externalServiceCalls}"
+                         th:with="serviceName=${externalCallServiceMap.get(call.owner)}"
+                         data-service-card
+                         th:attr="data-service=${#strings.toLowerCase(serviceName)}">
+                    <div class="flow-node from">
+                        <strong th:text="${call.sourceComponent}">dev.demo.OrderService</strong>
+                        <span th:text="${call.owner + ' · ' + serviceName}">OrderService#syncInventory</span>
+                    </div>
+                    <span class="flow-arrow">→</span>
+                    <div class="flow-node to">
+                        <strong th:text="${call.targetService}">inventory-service</strong>
+                        <span th:text="${call.endpoint != '' ? call.endpoint : '-'}">/api/inventory/check</span>
+                    </div>
+                    <div class="mapping-meta call-meta"
+                    >
+                        <span class="method-pill" th:classappend="${' is-' + #strings.toLowerCase(call.httpMethod)}" th:text="${call.httpMethod}">GET</span>
+                        <span class="mini-badge" th:text="${call.clientType}">Feign</span>
+                    </div>
+                </article>
+            </div>
+        </div>
+        <div class="empty-visual" th:if="${#lists.isEmpty(result.externalServiceCalls)}">
+            <div class="empty-line"></div>
+            <p>No outbound microservice calls detected yet.</p>
+        </div>
+        </section>
+        </section>
+
+        <section class="workspace-panel" data-workspace-panel="beans" hidden>
+        <section class="panel workspace-detail-panel" id="bean-explorer-panel">
+        <div class="panel-header">
+            <div>
+                <h2>Bean Explorer</h2>
+                <span class="panel-kicker">Dependency inventory</span>
+            </div>
+        </div>
+        <div class="toolbar toolbar-split">
+            <input
+                    class="filter-input"
+                    id="bean-filter"
+                    type="search"
+                    placeholder="Filter by bean name, class, package or annotation"
+            >
+            <select class="filter-select" id="bean-type-filter">
+                <option value="">All bean types</option>
+                <option value="controller">Controllers</option>
+                <option value="restcontroller">RestControllers</option>
+                <option value="service">Services</option>
+                <option value="repository">Repositories</option>
+                <option value="component">Components</option>
+                <option value="configuration">Configuration</option>
+                <option value="springbootapplication">SpringBootApplication</option>
+            </select>
+        </div>
+        <div class="table-scroll table-scroll-tall">
+            <table>
+                <thead>
+                <tr><th>Name</th><th>Type</th><th>Class</th><th>Dependencies</th><th>Profiles</th></tr>
+                </thead>
+                <tbody>
+                <tr
+                        th:each="bean : ${result.beans}"
+                        data-bean-row
+                        th:with="serviceName=${beanServiceMap.get(bean.id)}"
+                        th:attr="data-search=${#strings.toLowerCase(bean.name + ' ' + bean.className + ' ' + bean.packageName + ' ' + bean.beanType + ' ' + #strings.listJoin(bean.annotations, ' ') + ' ' + #strings.listJoin(bean.profiles, ' ') + ' ' + serviceName)},data-bean-type=${#strings.toLowerCase(bean.beanType)},data-service=${#strings.toLowerCase(serviceName)}"
+                >
+                    <td th:text="${bean.name}"></td>
+                    <td><span class="mini-badge" th:text="${bean.beanType}"></span></td>
+                    <td th:text="${bean.packageName + '.' + bean.className + ' · ' + serviceName}"></td>
+                    <td th:text="${#lists.size(bean.dependencies)}"></td>
+                    <td th:text="${#strings.listJoin(bean.profiles, ', ')}"></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(result.beans)}"><td colspan="5">No beans analyzed yet.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="filter-empty-state" id="bean-empty-state" hidden>No beans match this filter.</div>
+        </section>
+        </section>
+
+        <section class="workspace-panel" data-workspace-panel="circular-dependencies" hidden>
+        <article class="panel workspace-detail-panel" th:if="${not #lists.isEmpty(circularDependencies)}">
+            <div class="panel-header">
+                <h2>Circular Dependencies</h2>
+                <span class="panel-kicker">Architecture warning</span>
+            </div>
+            <div class="stack-list">
+                <div class="stack-item" th:each="cycle : ${circularDependencies}" th:text="${#strings.listJoin(cycle.beanPath, ' → ')}"></div>
+            </div>
+        </article>
+        <div class="empty-visual panel workspace-detail-panel" th:if="${#lists.isEmpty(circularDependencies)}">
+            <div class="empty-line"></div>
+            <p>No circular dependencies detected.</p>
+        </div>
+        </section>
+
+        <section class="workspace-panel" data-workspace-panel="unused-beans" hidden>
+        <article class="panel workspace-detail-panel" th:if="${not #lists.isEmpty(unusedBeans)}">
+            <div class="panel-header">
+                <h2>Unused Beans</h2>
+                <span class="panel-kicker">Possible cleanup</span>
+            </div>
+            <div class="stack-list">
+                <div class="stack-item" th:each="bean : ${unusedBeans}">
+                    <strong th:text="${bean.className}"></strong>
+                    <span th:text="${bean.packageName}"></span>
+                </div>
+            </div>
+        </article>
+        <div class="empty-visual panel workspace-detail-panel" th:if="${#lists.isEmpty(unusedBeans)}">
+            <div class="empty-line"></div>
+            <p>No unused beans detected.</p>
+        </div>
+        </section>
+        <section class="workspace-panel" data-workspace-panel="endpoints" hidden>
+        <section class="panel workspace-detail-panel">
+            <div class="panel-header" id="endpoint-explorer-panel">
+                <h2>Endpoint Explorer</h2>
+                <span class="panel-kicker">HTTP map</span>
+            </div>
+            <div class="toolbar">
+                <input
+                        class="filter-input"
+                        id="endpoint-filter"
+                        type="search"
+                        placeholder="Filter by path, method or handler"
+                >
+            </div>
+            <div class="table-scroll table-scroll-tall">
+                <table>
+                    <thead><tr><th>Method</th><th>Path</th><th>Handler</th><th>Request DTO</th><th>Response DTO</th></tr></thead>
+                    <tbody>
+                    <tr
+                            th:each="endpoint : ${result.endpoints}"
+                            data-endpoint-row
+                            th:with="serviceName=${endpointServiceMap.get(endpoint.id)}"
+                            th:attr="data-search=${#strings.toLowerCase(endpoint.httpMethod + ' ' + endpoint.path + ' ' + endpoint.controllerClass + ' ' + endpoint.methodName + ' ' + endpoint.requestBodyType + ' ' + endpoint.responseType + ' ' + serviceName)},data-service=${#strings.toLowerCase(serviceName)}"
+                    >
+                        <td><span class="method-pill" th:classappend="${' is-' + #strings.toLowerCase(endpoint.httpMethod)}" th:text="${endpoint.httpMethod}"></span></td>
+                        <td th:text="${endpoint.path}"></td>
+                        <td th:text="${endpoint.controllerClass + '#' + endpoint.methodName + ' · ' + serviceName}"></td>
+                        <td>
+                            <span class="dto-pill" th:text="${endpoint.requestBodyType != '' ? endpoint.requestBodyType : '-'}">-</span>
+                        </td>
+                        <td>
+                            <span class="dto-pill is-response" th:text="${endpoint.responseType != '' ? endpoint.responseType : '-'}">-</span>
+                        </td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(result.endpoints)}"><td colspan="5">No endpoints.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="filter-empty-state" id="endpoint-empty-state" hidden>No endpoints match this filter.</div>
+        </section>
+        </section>
+
+        <section class="workspace-panel" data-workspace-panel="async-surface" hidden>
+        <section class="panel workspace-detail-panel">
+            <div class="panel-header" id="async-surface-panel">
+                <h2>Async Surface</h2>
+                <span class="panel-kicker">Jobs and Kafka</span>
+            </div>
+            <div class="table-scroll table-scroll-tall">
+                <table>
+                    <thead><tr><th>Kind</th><th>Class</th><th>Method</th><th>DTO / Payload</th><th>Detail</th></tr></thead>
+                    <tbody>
+                    <tr th:each="job : ${result.scheduledJobs}"
+                        th:with="serviceName=${scheduledJobServiceMap.get(job.id)}"
+                        data-service-card
+                        th:attr="data-service=${#strings.toLowerCase(serviceName)}">
+                        <td><span class="mini-badge">Scheduled</span></td>
+                        <td th:text="${job.className + ' · ' + serviceName}"></td>
+                        <td th:text="${job.methodName}"></td>
+                        <td><span class="dto-pill">-</span></td>
+                        <td th:text="${job.cron != '' ? job.cron : job.fixedRate + job.fixedDelay}"></td>
+                    </tr>
+                    <tr th:each="listener : ${result.kafkaListeners}"
+                        th:with="serviceName=${kafkaServiceMap.get(listener.id)}"
+                        data-service-card
+                        th:attr="data-service=${#strings.toLowerCase(serviceName)}">
+                        <td><span class="mini-badge is-kafka">Kafka</span></td>
+                        <td th:text="${listener.className + ' · ' + serviceName}"></td>
+                        <td th:text="${listener.methodName}"></td>
+                        <td><span class="dto-pill is-event" th:text="${listener.messageType != '' ? listener.messageType : '-'}">-</span></td>
+                        <td th:text="${#strings.listJoin(listener.topics, ', ')}"></td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(result.scheduledJobs) and #lists.isEmpty(result.kafkaListeners)}"><td colspan="5">No jobs or Kafka listeners.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        </section>
+
+        <section class="workspace-panel" data-workspace-panel="dto-mapping" hidden>
+        <section class="panel workspace-detail-panel">
+        <div class="panel-header">
+            <h2>DTO to Entity Mapping</h2>
+            <span class="panel-kicker">Transformation hints</span>
+        </div>
+        <div class="panel-scroll panel-scroll-medium" th:if="${not #lists.isEmpty(result.dtoEntityMappings)}">
+            <div class="flow-list">
+                <article class="flow-edge" th:each="mapping : ${result.dtoEntityMappings}">
+                    <span class="flow-node from" th:text="${mapping.fromType}"></span>
+                    <span class="flow-arrow">→</span>
+                    <span class="flow-node to" th:text="${mapping.toType}"></span>
+                    <div class="mapping-meta">
+                        <span class="mini-badge" th:text="${mapping.direction}">dto-to-entity</span>
+                        <span class="dto-pill" th:text="${mapping.channel}">HTTP</span>
+                        <span class="mapping-owner" th:text="${mapping.owner}">OrderController#create</span>
+                    </div>
+                </article>
+            </div>
+        </div>
+        <div class="empty-visual" th:if="${#lists.isEmpty(result.dtoEntityMappings)}">
+            <div class="empty-line"></div>
+            <p>No DTO to entity mappings detected yet.</p>
+        </div>
+        </section>
+        </section>
+
+        <section class="workspace-panel" data-workspace-panel="dto-explorer" hidden>
+        <section class="panel workspace-detail-panel">
+            <div class="panel-header">
+                <h2>DTO Explorer</h2>
+                <span class="panel-kicker">Payload contracts</span>
+            </div>
+            <div class="panel-scroll panel-scroll-tall" th:if="${not #lists.isEmpty(result.dtos)}">
+                <div class="entity-list">
+                    <article class="entity-card" th:each="dto : ${result.dtos}"
+                             th:with="serviceName=${dtoServiceMap.get(dto.id)}"
+                             data-service-card
+                             th:attr="data-service=${#strings.toLowerCase(serviceName)}">
+                        <div class="entity-card-header">
+                            <div>
+                                <strong th:text="${dto.className}">CreateOrderRequest</strong>
+                                <span th:text="${dto.packageName + ' · ' + serviceName}">dev.dto</span>
+                            </div>
+                            <span class="mini-badge" th:text="${#lists.size(dto.fields) + ' fields'}">1 fields</span>
+                        </div>
+                        <div class="entity-fields">
+                            <div class="entity-field" th:each="field : ${dto.fields}">
+                                <div class="entity-field-main">
+                                    <strong th:text="${field.name}">id</strong>
+                                    <span th:text="${field.type}">String</span>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            </div>
+            <div class="empty-visual" th:if="${#lists.isEmpty(result.dtos)}">
+                <div class="empty-line"></div>
+                <p>No DTOs detected from endpoints or Kafka listeners.</p>
+            </div>
+        </section>
+        </section>
+
+        <section class="workspace-panel" data-workspace-panel="dto-usage" hidden>
+        <section class="panel workspace-detail-panel">
+            <div class="panel-header">
+                <h2>DTO Usage</h2>
+                <span class="panel-kicker">Where contracts flow</span>
+            </div>
+            <div class="panel-scroll panel-scroll-tall" th:if="${not #lists.isEmpty(result.dtos)}">
+                <div class="stack-list">
+                    <div class="stack-item" th:each="dto : ${result.dtos}"
+                         th:with="serviceName=${dtoServiceMap.get(dto.id)}"
+                         data-service-card
+                         th:attr="data-service=${#strings.toLowerCase(serviceName)}">
+                        <strong th:text="${dto.className}">CreateOrderRequest</strong>
+                        <div class="usage-list">
+                            <div class="usage-row" th:each="usage : ${dto.usages}">
+                                <span class="mini-badge" th:text="${usage.channel}">HTTP</span>
+                                <span class="dto-pill" th:text="${usage.direction}">request</span>
+                                <span th:text="${usage.owner}">OrderController#create</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="empty-visual" th:if="${#lists.isEmpty(result.dtos)}">
+                <div class="empty-line"></div>
+                <p>No DTO usages detected.</p>
+            </div>
+        </section>
+        </section>
+
+        <section class="workspace-panel" data-workspace-panel="entity-explorer" hidden>
+        <section class="panel workspace-detail-panel">
+            <div class="panel-header">
+                <h2>Entity Explorer</h2>
+                <span class="panel-kicker">Persistence model</span>
+            </div>
+            <div class="panel-scroll panel-scroll-tall" th:if="${not #lists.isEmpty(result.entities)}">
+                <div class="entity-list">
+                    <article class="entity-card" th:each="entity : ${result.entities}"
+                             th:with="serviceName=${entityServiceMap.get(entity.id)}"
+                             data-service-card
+                             th:attr="data-service=${#strings.toLowerCase(serviceName)}">
+                        <div class="entity-card-header">
+                            <div>
+                                <strong th:text="${entity.className}">OrderEntity</strong>
+                                <span th:text="${entity.tableName + ' · ' + serviceName}">orders</span>
+                            </div>
+                            <span class="mini-badge" th:text="${#lists.size(entity.fields) + ' fields'}">3 fields</span>
+                        </div>
+                        <div class="entity-meta" th:if="${not #lists.isEmpty(entity.repositories)}">
+                            <span>Repositories</span>
+                            <strong th:text="${#strings.listJoin(entity.repositories, ', ')}">OrderRepository</strong>
+                        </div>
+                        <div class="entity-fields">
+                            <div class="entity-field" th:each="field : ${entity.fields}">
+                                <div class="entity-field-main">
+                                    <strong th:text="${field.name}">id</strong>
+                                    <span th:text="${field.type}">Long</span>
+                                </div>
+                                <div class="entity-field-tags">
+                                    <span class="mini-badge" th:if="${field.id}">ID</span>
+                                    <span class="mini-badge" th:if="${field.relationType != ''}" th:text="${field.relationType}">ManyToOne</span>
+                                    <span class="mini-badge" th:if="${field.columnName != field.name}" th:text="${field.columnName}">order_number</span>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            </div>
+            <div class="empty-visual" th:if="${#lists.isEmpty(result.entities)}">
+                <div class="empty-line"></div>
+                <p>No JPA entities detected.</p>
+            </div>
+        </section>
+        </section>
+
+        <section class="workspace-panel" data-workspace-panel="entity-relations" hidden>
+        <section class="panel workspace-detail-panel">
+            <div class="panel-header">
+                <h2>Entity Relations</h2>
+                <span class="panel-kicker">JPA links</span>
+            </div>
+            <div class="panel-scroll panel-scroll-tall" th:if="${not #lists.isEmpty(result.entities)}">
+                <div class="flow-list">
+                    <article class="flow-edge" th:each="entity : ${result.entities}" th:if="${not #lists.isEmpty(entity.relations)}"
+                             th:with="serviceName=${entityServiceMap.get(entity.id)}"
+                             data-service-card
+                             th:attr="data-service=${#strings.toLowerCase(serviceName)}">
+                        <div class="entity-relation-stack" th:each="relation : ${entity.relations}">
+                            <span class="flow-node from" th:text="${entity.className}"></span>
+                            <span class="flow-arrow">→</span>
+                            <span class="flow-node to" th:text="${relation.targetEntity}"></span>
+                            <span class="mini-badge" th:text="${relation.relationType}">ManyToOne</span>
+                        </div>
+                    </article>
+                </div>
+            </div>
+            <div class="empty-visual" th:if="${not hasEntityRelations}">
+                <div class="empty-line"></div>
+                <p>No entity relations detected.</p>
+            </div>
+        </section>
+        </section>
+
+        <section class="workspace-panel" data-workspace-panel="config-signals" hidden>
+        <section class="panel workspace-detail-panel">
+        <div class="panel-header">
+            <h2>Configuration Signals</h2>
+            <span class="panel-kicker">Property usage</span>
+        </div>
+        <div class="table-scroll table-scroll-medium">
+            <table>
+                <thead><tr><th>Key</th><th>Value</th><th>Profile</th><th>Used By</th><th>Sensitive</th></tr></thead>
+                <tbody>
+                <tr th:each="property : ${result.properties}"
+                    th:with="serviceName=${propertyServiceMap.get(property.key)}"
+                    data-service-card
+                    th:attr="data-service=${#strings.toLowerCase(serviceName)}">
+                    <td th:text="${property.key}"></td>
+                    <td th:text="${property.sensitive ? '********' : property.value}"></td>
+                    <td th:text="${property.profile != '' ? property.profile : serviceName}"></td>
+                    <td th:text="${#lists.isEmpty(property.usedBy) ? '-' : #strings.listJoin(property.usedBy, ', ')}"></td>
+                    <td th:text="${property.sensitive ? 'yes' : 'no'}"></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(result.properties)}"><td colspan="5">No configuration files found.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        </section>
+        </section>
+
+        <section class="workspace-panel" data-workspace-panel="missing-properties" hidden>
+        <section class="panel workspace-detail-panel">
+        <div class="panel-header">
+            <h2>Missing Property References</h2>
+            <span class="panel-kicker">Broken config links</span>
+        </div>
+        <div class="table-scroll table-scroll-medium">
+            <table>
+                <thead><tr><th>Key</th><th>Type</th><th>Owner</th><th>Source</th></tr></thead>
+                <tbody>
+                <tr th:each="reference : ${missingPropertyReferences}">
+                    <td th:text="${reference.key}"></td>
+                    <td th:text="${reference.referenceType}"></td>
+                    <td th:text="${reference.owner}"></td>
+                    <td th:text="${reference.sourcePath}"></td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(missingPropertyReferences)}"><td colspan="4">No missing property references detected.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        </section>
+        </section>
+            </div>
+        </section>
+    </div>
+</main>
+</body>
+</html>
