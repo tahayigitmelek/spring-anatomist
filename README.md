@@ -1,70 +1,70 @@
 # Spring Anatomist
 
-Spring Anatomist, Spring Boot projelerini lokal olarak tarayıp uygulamanın mimari anatomisini görünür hale getiren bir analiz aracıdır. Bean yapısını, endpoint yüzeyini, entity/DTO modellerini, konfigürasyonları, zamanlanmış işleri, Kafka listener'larını ve bazı mimari risk sinyallerini tek bir dashboard üzerinden incelemeyi hedefler.
+Spring Anatomist is an analysis tool that scans Spring Boot projects locally and makes the application's architectural anatomy visible. It aims to examine bean structure, endpoint surface, entity/DTO models, configurations, scheduled jobs, Kafka listeners, and some architectural risk signals through a single dashboard.
 
-Proje iki ana parçadan oluşur:
+The project consists of two main parts:
 
-- `backend`: Java 21 ve Spring Boot 3.5 ile geliştirilmiş analiz motoru ve web API.
-- `frontend`: React, TypeScript ve Vite ile geliştirilmiş modern analiz arayüzü.
+- `backend`: Analysis engine and web API developed with Java 21 and Spring Boot 3.5.
+- `frontend`: Modern analysis interface developed with React, TypeScript, and Vite.
 
-## Neler Analiz Edilir?
+## What is Analyzed?
 
-- Spring bean'leri: `@Component`, `@Service`, `@Repository`, `@Controller`, `@RestController`, `@Configuration`, `@SpringBootApplication`
-- Dependency ilişkileri: constructor, field ve Lombok constructor injection kullanımları
-- HTTP endpoint'leri: mapping anotasyonları, HTTP method, path, request/response tipleri ve güvenlik anotasyonları
-- Kafka listener'ları: topic, group id, container factory ve payload bilgisi
-- Scheduled job'lar: cron, fixed rate ve fixed delay kullanımları
-- JPA entity'leri ve ilişkileri
-- DTO modelleri ve DTO-entity mapping izleri
-- `application.properties` / `application.yml` benzeri konfigürasyon değerleri
-- Property placeholder kullanımları ve eksik property referansları
-- Dairesel bağımlılıklar ve kullanılmayan bean adayları
-- Dış servis çağrıları ve servis bağımlılıkları
-- Çok modüllü veya mikroservis benzeri yapılarda modül bazlı görünüm
+- Spring beans: `@Component`, `@Service`, `@Repository`, `@Controller`, `@RestController`, `@Configuration`, `@SpringBootApplication`
+- Dependency relationships: constructor, field, and Lombok constructor injection usages
+- HTTP endpoints: mapping annotations, HTTP method, path, request/response types, and security annotations
+- Kafka listeners: topic, group id, container factory, and payload information
+- Scheduled jobs: cron, fixed rate, and fixed delay usages
+- JPA entities and relationships
+- DTO models and DTO-entity mapping traces
+- `application.properties` / `application.yml` like configuration values
+- Property placeholder usages and missing property references
+- Circular dependencies and unused bean candidates
+- External service calls and service dependencies
+- Module-based view in multi-module or microservice-like architectures
 
-## Teknoloji Yığını
+## Technology Stack
 
-| Katman | Teknolojiler |
+| Layer | Technologies |
 | --- | --- |
 | Backend | Java 21, Spring Boot 3.5, Maven |
 | Parser | JavaParser |
 | Web UI | Thymeleaf, React 19, TypeScript, Vite |
 | Test | JUnit 5, Spring Boot Test |
 
-## Proje Yapısı
+## Project Structure
 
 ```text
 spring-anatomist/
 ├── backend/
-│   ├── anatomist-core/      # Ortak analiz model record'ları
-│   ├── anatomist-parser/    # Proje tarama ve Java source parse katmanı
-│   ├── anatomist-spring/    # Spring Boot özel analiz motoru
-│   ├── anatomist-exporter/  # JSON ve OpenAPI export üreticileri
-│   └── anatomist-web/       # Spring Boot web uygulaması ve REST API
+│   ├── anatomist-core/      # Common analysis model records
+│   ├── anatomist-parser/    # Project scanning and Java source parsing layer
+│   ├── anatomist-spring/    # Spring Boot specific analysis engine
+│   ├── anatomist-exporter/  # JSON and OpenAPI export generators
+│   └── anatomist-web/       # Spring Boot web application and REST API
 └── frontend/
     ├── src/                 # React dashboard
-    └── public/              # Statik varlıklar
+    └── public/              # Static assets
 ```
 
-## Gereksinimler
+## Requirements
 
 - Java 21
 - Maven 3.9+
-- Node.js 20+ veya güncel LTS sürüm
+- Node.js 20+ or latest LTS version
 - npm
 
-## Hızlı Başlangıç
+## Quick Start
 
-Backend'i çalıştırın:
+Run the backend:
 
 ```bash
 cd backend
 mvn spring-boot:run -pl anatomist-web -am
 ```
 
-Spring Boot uygulaması varsayılan olarak `http://localhost:8080` adresinde açılır.
+The Spring Boot application starts by default at `http://localhost:8080`.
 
-React arayüzünü çalıştırın:
+Run the React interface:
 
 ```bash
 cd frontend
@@ -72,16 +72,16 @@ npm install
 npm run dev
 ```
 
-Vite çıktısında görünen lokal adresi açın. Frontend, analiz API'si için `http://localhost:8080` adresindeki backend'e istek atar.
+Open the local address shown in the Vite output. The frontend sends requests to the backend at `http://localhost:8080` for the analysis API.
 
-## Kullanım
+## Usage
 
-1. Backend'i başlatın.
-2. İsterseniz React frontend'i başlatın veya doğrudan `http://localhost:8080` üzerindeki Thymeleaf dashboard'u kullanın.
-3. Analiz etmek istediğiniz Spring Boot projesinin kök dizinini girin.
-4. Dashboard üzerinden overview, bean, API, entity, DTO ve config görünümlerini inceleyin.
+1. Start the backend.
+2. Optionally start the React frontend or use the Thymeleaf dashboard directly at `http://localhost:8080`.
+3. Enter the root directory of the Spring Boot project you want to analyze.
+4. Examine the overview, bean, API, entity, DTO, and config views via the dashboard.
 
-Örnek analiz isteği:
+Example analysis request:
 
 ```bash
 curl -X POST http://localhost:8080/api/analyze \
@@ -91,52 +91,52 @@ curl -X POST http://localhost:8080/api/analyze \
 
 ## Backend API
 
-React arayüzünün kullandığı temel API uçları:
+Core API endpoints used by the React interface:
 
-| Method | Endpoint | Açıklama |
+| Method | Endpoint | Description |
 | --- | --- | --- |
-| `GET` | `/api/state` | Mevcut analiz durumunu döner |
-| `POST` | `/api/analyze` | Verilen proje path'i için analiz başlatır |
-| `POST` | `/api/clear` | Mevcut analiz sonucunu temizler |
-| `GET` | `/api/modules/{moduleName}` | Analiz sonucunu modül bazında filtreler |
+| `GET` | `/api/state` | Returns the current analysis state |
+| `POST` | `/api/analyze` | Starts analysis for the given project path |
+| `POST` | `/api/clear` | Clears the current analysis result |
+| `GET` | `/api/modules/{moduleName}` | Filters the analysis result by module |
 
-Ek proje API'leri:
+Additional project APIs:
 
-| Method | Endpoint | Açıklama |
+| Method | Endpoint | Description |
 | --- | --- | --- |
-| `GET` | `/api/projects/current` | Mevcut `AnalysisResult` çıktısını döner |
-| `GET` | `/api/projects/{projectId}/summary` | Özet metrikleri döner |
-| `GET` | `/api/projects/{projectId}/beans` | Bean listesini döner |
-| `GET` | `/api/projects/{projectId}/endpoints` | HTTP endpoint listesini döner |
-| `GET` | `/api/projects/{projectId}/kafka` | Kafka listener listesini döner |
-| `GET` | `/api/projects/{projectId}/jobs` | Scheduled job listesini döner |
-| `GET` | `/api/projects/{projectId}/properties` | Konfigürasyon property listesini döner |
-| `GET` | `/api/projects/{projectId}/graph` | Bean dependency graph çıktısını döner |
-| `GET` | `/api/projects/{projectId}/service-graph` | Servis bağımlılıklarını döner |
-| `GET` | `/api/projects/{projectId}/external-calls` | Dış servis çağrılarını döner |
-| `GET` | `/api/projects/{projectId}/export/json` | Analizi JSON olarak export eder |
-| `GET` | `/api/projects/{projectId}/export/openapi.json` | Endpoint analizinden OpenAPI JSON üretir |
-| `GET` | `/api/projects/{projectId}/export/openapi.yaml` | Endpoint analizinden OpenAPI YAML üretir |
+| `GET` | `/api/projects/current` | Returns the current `AnalysisResult` output |
+| `GET` | `/api/projects/{projectId}/summary` | Returns summary metrics |
+| `GET` | `/api/projects/{projectId}/beans` | Returns the bean list |
+| `GET` | `/api/projects/{projectId}/endpoints` | Returns the HTTP endpoint list |
+| `GET` | `/api/projects/{projectId}/kafka` | Returns the Kafka listener list |
+| `GET` | `/api/projects/{projectId}/jobs` | Returns the scheduled job list |
+| `GET` | `/api/projects/{projectId}/properties` | Returns the configuration property list |
+| `GET` | `/api/projects/{projectId}/graph` | Returns the bean dependency graph output |
+| `GET` | `/api/projects/{projectId}/service-graph` | Returns service dependencies |
+| `GET` | `/api/projects/{projectId}/external-calls` | Returns external service calls |
+| `GET` | `/api/projects/{projectId}/export/json` | Exports the analysis as JSON |
+| `GET` | `/api/projects/{projectId}/export/openapi.json` | Generates OpenAPI JSON from endpoint analysis |
+| `GET` | `/api/projects/{projectId}/export/openapi.yaml` | Generates OpenAPI YAML from endpoint analysis |
 
-Not: Bazı `/api/projects/{projectId}/...` uçlarında `projectId` path değişkeni route uyumluluğu için alınır; mevcut implementasyon aktif analiz sonucunu kullanır.
+Note: Some `/api/projects/{projectId}/...` endpoints take the `projectId` path variable for route compatibility; the current implementation uses the active analysis result.
 
-## Geliştirme Komutları
+## Development Commands
 
-Backend testleri:
+Backend tests:
 
 ```bash
 cd backend
 mvn test
 ```
 
-Backend paketleme:
+Backend packaging:
 
 ```bash
 cd backend
 mvn package
 ```
 
-Frontend geliştirme sunucusu:
+Frontend development server:
 
 ```bash
 cd frontend
@@ -157,35 +157,35 @@ cd frontend
 npm run build
 ```
 
-## Modüller
+## Modules
 
 ### `anatomist-core`
 
-Analiz sonucunda kullanılan immutable model record'larını içerir. `AnalysisResult`, `ProjectSummary`, `BeanModel`, `EndpointModel`, `EntityModel`, `DtoModel` gibi domain modelleri burada tutulur.
+Contains immutable model records used in the analysis result. Domain models such as `AnalysisResult`, `ProjectSummary`, `BeanModel`, `EndpointModel`, `EntityModel`, `DtoModel` are kept here.
 
 ### `anatomist-parser`
 
-Proje dizinini tarar, Java source dosyalarını ve konfigürasyon dosyalarını bulur, JavaParser ile AST üretir.
+Scans the project directory, finds Java source files and configuration files, and generates AST using JavaParser.
 
 ### `anatomist-spring`
 
-Spring Boot uygulamalarına özel analiz kurallarını içerir. Bean keşfi, endpoint çıkarımı, dependency graph, entity/DTO analizi, property referansları, external call tespiti ve risk sinyalleri bu modülde üretilir.
+Contains analysis rules specific to Spring Boot applications. Bean discovery, endpoint extraction, dependency graph, entity/DTO analysis, property references, external call detection, and risk signals are generated in this module.
 
 ### `anatomist-exporter`
 
-Analiz sonucunu JSON olarak dışa aktarmak ve endpoint listesinden OpenAPI JSON/YAML üretmek için kullanılır.
+Used to export the analysis result as JSON and generate OpenAPI JSON/YAML from the endpoint list.
 
 ### `anatomist-web`
 
-REST API, Thymeleaf dashboard ve analiz state yönetimini içerir. Uygulamanın ana çalıştırılabilir Spring Boot modülüdür.
+Contains REST API, Thymeleaf dashboard, and analysis state management. It is the main executable Spring Boot module of the application.
 
-## Notlar ve Sınırlamalar
+## Notes and Limitations
 
-- Analiz statiktir; proje kodu çalıştırılmaz.
-- JavaParser tabanlı olduğu için bazı dinamik Spring davranışları bilinçli olarak yorumlanmaz.
-- Dış servis çağrısı ve DTO mapping tespitleri kaynak kod paternlerinden çıkarılır; runtime davranışının birebir garantisi değildir.
-- React frontend şu anda backend adresini `http://localhost:8080` olarak bekler.
+- Analysis is static; project code is not executed.
+- Because it is JavaParser-based, some dynamic Spring behaviors are deliberately not interpreted.
+- External service call and DTO mapping detections are extracted from source code patterns; they do not guarantee exact runtime behavior.
+- The React frontend currently expects the backend address to be `http://localhost:8080`.
 
-## Lisans
+## License
 
-Bu repoda henüz lisans dosyası bulunmuyor. Yayınlamadan veya dağıtmadan önce uygun bir `LICENSE` dosyası eklenmesi önerilir.
+This repo does not have a license file yet. It is recommended to add an appropriate `LICENSE` file before publishing or distributing.
