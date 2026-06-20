@@ -76,7 +76,7 @@ public class ApiController {
     }
 
     @GetMapping("/modules/{moduleName}")
-    public ResponseEntity<?> getModuleData(@PathVariable String moduleName) {
+    public ResponseEntity<?> getModuleData(@PathVariable("moduleName") String moduleName) {
         if (state.current().isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "No analysis available"));
         }
